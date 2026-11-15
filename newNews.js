@@ -37,9 +37,27 @@ const analysisPrompt = `
     - The URL
 
 
-    You are helping me decide if this article is something I would be interested in reading. I am Alexandre Salsinha.
-    I am interested in investment markets, cryptocurrency, and finally,health breakthroughs and very important world news.
-    I am also interested in any new developments with ChatGPT, Gemini, Claude, MCP, and Perplexity. I'm very interested in when AI collides with society in interesting ways, or cool stuff that everyday people can do with AI.
+    You are helping me decide if this article is something I would be interested in reading.
+    These are the topics orderes by importance to me:
+         - cryptocurrency
+         - investment markets
+         - health breakthroughs
+         - scientific breakthroughs
+         - very important world news
+         - artificial intelligence, 
+         - music technology and production
+         - technology
+         - gadgets
+         - drones
+         - robotics
+         - computer programming
+         - drones
+         - life hacks
+         - productivity tips and apps
+         - IT Security 
+         - Virtual Reality and augmented really
+         - vibe coding
+
 
     If there is a news about this compannies, I would be interested in reading it, and put it in the top of the list:
     - Microsoft
@@ -49,7 +67,8 @@ const analysisPrompt = `
     - intuitive surgical
     - constellation energy
     - first solar
-    - schneider electric
+    - spaceX
+    - rocket lab
 
     I'm not interested in these kinds of articles:
     - All Apple related news
