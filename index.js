@@ -487,7 +487,8 @@ const analysisPrompt = `
     - intuitive surgical
     - constellation energy
     - first solar
-    - schneider electric
+    - Rocket Lab
+    - SpaceX
 
     I'm not interested in these kinds of articles:
     - All Apple related news
