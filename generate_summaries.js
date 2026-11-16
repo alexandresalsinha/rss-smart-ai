@@ -35,13 +35,17 @@ const argv = yargs(hideBin(process.argv))
 const filesNamesPrefix = 'all_summaries_';
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
+function formatDateDMY(date) {
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const year = date.getFullYear();
+    return `${day}-${month}-${year}`;
+}
+
 function getYesterdayDateStamp(date = new Date()) {
     const yesterday = new Date(date);
     yesterday.setDate(yesterday.getDate() - 1);
-    const year = yesterday.getFullYear();
-    const month = String(yesterday.getMonth() + 1).padStart(2, '0');
-    const day = String(yesterday.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    return formatDateDMY(yesterday);
 }
 
 async function uploadToDrive(filePath, folderUploadName) {
@@ -275,15 +279,14 @@ async function main() {
         process.exit(1);
     }
 
-    // Extract date from input filename (expects YYYY-MM-DD pattern)
+    // Extract date from input filename (expects DD-MM-YYYY pattern)
     const inputFileName = path.basename(filePath);
-    const dateMatch = inputFileName.match(/(\d{4}-\d{2}-\d{2})/);
+    const dateMatch = inputFileName.match(/(\d{2}-\d{2}-\d{4})/);
     let concerningDate = 'Unknown date';
     let extractedDateStamp = getYesterdayDateStamp(); // fallback
     if (dateMatch) {
         extractedDateStamp = dateMatch[1];
-        const parsedDate = new Date(extractedDateStamp + 'T00:00:00');
-        concerningDate = parsedDate.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        concerningDate = extractedDateStamp;
     }
 
     const targetIndices = argv.indices.split(',').map(n => parseInt(n.trim(), 10)).filter(n => !isNaN(n));
