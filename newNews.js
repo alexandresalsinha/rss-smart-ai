@@ -12,7 +12,7 @@ const seenFile = path.join(__dirname, 'seen_news.json');
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
-const RUN_INTERVAL_MS = 5 * 60 * 1000;
+const RUN_INTERVAL_MS = 60 * 60 * 1000;
 const EMAIL_RECIPIENT = '2alexandresalsinha@gmail.com';
 
 const mailTransporter = process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD
