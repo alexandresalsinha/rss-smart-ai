@@ -733,7 +733,7 @@ async function main() {
 
     if (todaysNews.length > 0) {
         // Get the API provider from command line argument
-        const apiProvider = process.argv[2]?.toLowerCase() || 'openai';
+        const apiProvider = process.argv[2]?.toLowerCase() || 'gemini';
 
         if (apiProvider === 'gemini') {
             await analyzeWithGemini(todaysNews, dateStamp, outputDir);
@@ -745,13 +745,13 @@ async function main() {
         } else {
             console.error(`Unknown API provider: ${apiProvider}`);
             console.log('Usage: node index.js [openai|gemini|both]');
-            console.log('  openai (default) - Use OpenAI GPT-4o');
-            console.log('  gemini           - Use Google Gemini');
+            console.log('  gemini (default) - Use Google Gemini');
+            console.log('  openai           - Use OpenAI GPT-4o');
             console.log('  both             - Use both APIs');
             process.exit(1);
         }
     } else {
-        console.log('No news from today to analyze.');
+        console.log('No news from yesterday to analyze.');
     }
 }
 
