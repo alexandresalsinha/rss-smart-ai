@@ -754,4 +754,32 @@ async function main() {
     }
 }
 
-main();
+async function runMain() {
+    cachedDailyFolderId = null; // reset so each day gets its own Drive folder
+    try {
+        await main();
+    } catch (err) {
+        console.error('Error during run:', err);
+    }
+}
+
+function msUntilNextRun() {
+    const now = new Date();
+    const next = new Date(now);
+    next.setHours(0, 1, 0, 0);
+    if (next <= now) {
+        next.setDate(next.getDate() + 1);
+    }
+    return next - now;
+}
+
+function scheduleDailyRun() {
+    const delay = msUntilNextRun();
+    console.log(`Next run scheduled for ${new Date(Date.now() + delay).toString()}`);
+    setTimeout(async () => {
+        await runMain();
+        scheduleDailyRun();
+    }, delay);
+}
+
+runMain().then(scheduleDailyRun);
