@@ -712,12 +712,11 @@ async function main() {
     const feeds = await readFeeds('feeds.txt');
     console.log(`Found ${feeds.length} feeds.`);
 
-    let allNews = [];
-    for (const feed of feeds) {
+    const results = await Promise.all(feeds.map(feed => {
         console.log(`Fetching ${feed}...`);
-        const news = await fetchNews(feed);
-        allNews = allNews.concat(news);
-    }
+        return fetchNews(feed);
+    }));
+    const allNews = results.flat();
 
     const todaysNews = allNews.filter(item => isYesterday(item.date));
     console.log(`Found ${todaysNews.length} news items from yesterday.`);
