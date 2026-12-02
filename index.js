@@ -19,6 +19,8 @@ const openai = new OpenAI({
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
+const newsDir = path.join(__dirname, 'news');
+
 const filesNamesPrefix = 'top_news_';
 const openaiAnalysisPrefix = `${filesNamesPrefix}`;
 const openaiHtmlPrefix = `${filesNamesPrefix}`;
@@ -422,7 +424,8 @@ async function uploadToDrive(filePath) {
                 }
 
                 try {
-                    fs.writeFileSync('daily_folder_id.txt', cachedDailyFolderId);
+                    fs.mkdirSync(newsDir, { recursive: true });
+                    fs.writeFileSync(path.join(newsDir, 'daily_folder_id.txt'), cachedDailyFolderId);
                 } catch (err) {
                     console.error('Failed to save daily folder ID to text file:', err.message);
                 }
@@ -723,7 +726,7 @@ async function main() {
 
     const dateStamp = getYesterdayDateStamp();
 
-    const outputDir = path.join(__dirname, dateStamp);
+    const outputDir = path.join(newsDir, dateStamp);
     if (!fs.existsSync(outputDir)) {
         fs.mkdirSync(outputDir, { recursive: true });
     }

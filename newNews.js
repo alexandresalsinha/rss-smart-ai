@@ -8,7 +8,8 @@ const { GoogleGenerativeAI } = require('@google/generative-ai');
 const nodemailer = require('nodemailer');
 
 const parser = new Parser({ timeout: 15000 });
-const seenFile = path.join(__dirname, 'seen_news.json');
+const newsDir = path.join(__dirname, 'news');
+const seenFile = path.join(newsDir, 'seen_news.json');
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
@@ -133,6 +134,7 @@ function loadSeen() {
 }
 
 function saveSeen(seenUrls) {
+    fs.mkdirSync(newsDir, { recursive: true });
     fs.writeFileSync(seenFile, JSON.stringify({ urls: Array.from(seenUrls) }, null, 2));
 }
 
