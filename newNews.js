@@ -81,7 +81,10 @@ const analysisPrompt = `
     Convert all dollar values to euros (€) using the current exchange rate.
     If there isn't enough information in the title and summary to decide if the article would be interesting to me, search for information on the topic to decide.
 
-    Format the output as a numbered list. Only output the numbered list and nothing else before or after it.
+    Output a JSON array (and nothing else) where each element is an object with exactly these keys:
+    - "title": the article title
+    - "description": the article description
+    - "url": the article URL
 `;
 
 async function readFeeds(filePath) {
@@ -150,7 +153,10 @@ async function analyzeWithGemini(newsItems) {
     const prompt = analysisPrompt.replace('{newsList}', newsList);
 
     try {
-        const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+        const model = genAI.getGenerativeModel({
+            model: 'gemini-2.5-flash',
+            generationConfig: { responseMimeType: 'application/json' }
+        });
         const result = await model.generateContent(prompt);
         const analysisResult = result.response.text();
 
@@ -166,17 +172,29 @@ async function analyzeWithGemini(newsItems) {
 }
 
 function parseAnalysisItems(analysisText) {
-    const itemRegex = /\*\*Title:\*\*\s*([\s\S]*?)\s*\*\*Description:\*\*\s*([\s\S]*?)\s*\*\*URL:\*\*\s*(\S+)/g;
-    const items = [];
-    let match;
-    while ((match = itemRegex.exec(analysisText)) !== null) {
-        items.push({
-            title: match[1].trim(),
-            description: match[2].trim(),
-            url: match[3].trim()
-        });
+    // Strip markdown code fences in case the model wraps the JSON anyway
+    const cleaned = analysisText.replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
+
+    let parsed;
+    try {
+        parsed = JSON.parse(cleaned);
+    } catch (err) {
+        console.error('Error parsing Gemini analysis as JSON:', err.message);
+        return [];
     }
-    return items;
+
+    if (!Array.isArray(parsed)) {
+        console.error('Gemini analysis JSON is not an array.');
+        return [];
+    }
+
+    return parsed
+        .filter(item => item && item.title && item.url)
+        .map(item => ({
+            title: String(item.title).trim(),
+            description: String(item.description || '').trim(),
+            url: String(item.url).trim()
+        }));
 }
 
 async function sendAnalysisItemEmail(item) {
@@ -200,16 +218,24 @@ async function sendAnalysisItemEmail(item) {
 }
 
 async function main() {
+    console.log(`\n=== Run started at ${new Date().toLocaleString()} ===`);
+
     const feeds = await readFeeds('feeds.txt');
     console.log(`Found ${feeds.length} feeds.`);
 
+    console.log('Fetching all feeds...');
     const results = await Promise.all(feeds.map(feed => fetchNews(feed)));
     const allNews = results.flat();
+    console.log(`Fetched ${allNews.length} items in total.`);
 
     const todaysNews = allNews.filter(item => item.url && isToday(item.date));
+    console.log(`${todaysNews.length} item(s) are from today.`);
 
     const seenUrls = loadSeen();
+    console.log(`Loaded ${seenUrls.size} previously seen URL(s).`);
+
     const newNews = todaysNews.filter(item => !seenUrls.has(item.url));
+    console.log(`${newNews.length} item(s) are new (not seen before).`);
 
     if (newNews.length === 0) {
         console.log('No new news found today.');
@@ -226,13 +252,18 @@ async function main() {
     const analysisText = await analyzeWithGemini(newNews);
     if (analysisText) {
         const analysisItems = parseAnalysisItems(analysisText);
+        console.log(`Parsed ${analysisItems.length} item(s) from Gemini analysis.`);
         for (const item of analysisItems) {
             await sendAnalysisItemEmail(item);
         }
+    } else {
+        console.log('No analysis result; skipping emails.');
     }
 
     newNews.forEach(item => seenUrls.add(item.url));
     saveSeen(seenUrls);
+    console.log(`Saved ${seenUrls.size} seen URL(s) to ${seenFile}.`);
+    console.log(`=== Run finished at ${new Date().toLocaleString()} ===\n`);
 }
 
 let isRunning = false;
@@ -252,5 +283,6 @@ async function runMain() {
     }
 }
 
+console.log(`Scheduler started. Running every ${RUN_INTERVAL_MS / 60000} minute(s).`);
 runMain();
 setInterval(runMain, RUN_INTERVAL_MS);
