@@ -1,0 +1,189 @@
+{
+	"info": {
+		"name": "RSS Smart AI - Generate Summaries",
+		"description": "API exposed by generate_summaries.js when started in server mode (`node generate_summaries.js` with no CLI arguments). Summarizes selected articles from a dated news file with Gemini, writes HTML/speech/audio outputs under `news/<date>/`, and uploads them to Google Drive when configured.\n\nNote: port 6666 is blocked by some browsers as unsafe; use Postman or curl.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:6666"
+		}
+	],
+	"item": [
+		{
+			"name": "Generate summaries",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"date\": \"01-12-2026\",\n    \"indices\": \"1,2,3\",\n    \"folderUpload\": \"01-12-2026\"\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/generate-summaries",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"generate-summaries"
+					]
+				},
+				"description": "Runs the summarization pipeline for the given news date.\n\nBody fields:\n- `date` (required): DD-MM-YYYY, must match an existing `news/<date>/top_news_gemini_<date>.html` file.\n- `indices` (required): article numbers to summarize — comma-separated string (`\"1,2,3\"`) or array of numbers (`[1, 2, 3]`).\n- `folderUpload` (optional): Google Drive folder name for uploads; defaults to the date.\n\nThe request is synchronous and can take several minutes: it calls Gemini per article and runs long-form text-to-speech synthesis before responding."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('Status is 200', function () {",
+							"    pm.response.to.have.status(200);",
+							"});",
+							"",
+							"pm.test('Response reports success', function () {",
+							"    const body = pm.response.json();",
+							"    pm.expect(body.status).to.eql('ok');",
+							"    pm.expect(body).to.have.property('date');",
+							"    pm.expect(body).to.have.property('indices');",
+							"    pm.expect(body).to.have.property('articlesProcessed');",
+							"});"
+						]
+					}
+				}
+			],
+			"response": [
+				{
+					"name": "Success",
+					"originalRequest": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"date\": \"01-12-2026\",\n    \"indices\": \"1,2,3\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/generate-summaries",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"generate-summaries"
+							]
+						}
+					},
+					"status": "OK",
+					"code": 200,
+					"_postman_previewlanguage": "json",
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json; charset=utf-8"
+						}
+					],
+					"body": "{\n    \"status\": \"ok\",\n    \"date\": \"01-12-2026\",\n    \"indices\": [1, 2, 3],\n    \"articlesProcessed\": 3,\n    \"htmlFile\": \"C:\\\\Dev\\\\rss-smart-ai\\\\news\\\\01-12-2026\\\\all_summaries_01-12-2026.html\",\n    \"speechTextFile\": \"C:\\\\Dev\\\\rss-smart-ai\\\\news\\\\01-12-2026\\\\all_summaries_01-12-2026_speech.txt\",\n    \"audioFile\": \"C:\\\\Dev\\\\rss-smart-ai\\\\news\\\\01-12-2026\\\\all_summaries_01-12-2026_speech.mp3\"\n}"
+				},
+				{
+					"name": "Missing required fields",
+					"originalRequest": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/generate-summaries",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"generate-summaries"
+							]
+						}
+					},
+					"status": "Bad Request",
+					"code": 400,
+					"_postman_previewlanguage": "json",
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json; charset=utf-8"
+						}
+					],
+					"body": "{\n    \"error\": \"Missing required fields: \\\"date\\\" (DD-MM-YYYY) and \\\"indices\\\" (comma-separated string or array of numbers).\"\n}"
+				},
+				{
+					"name": "Processing error (invalid date)",
+					"originalRequest": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"date\": \"bad-date\",\n    \"indices\": \"1,2\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/generate-summaries",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"generate-summaries"
+							]
+						}
+					},
+					"status": "Internal Server Error",
+					"code": 500,
+					"_postman_previewlanguage": "json",
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json; charset=utf-8"
+						}
+					],
+					"body": "{\n    \"status\": \"error\",\n    \"error\": \"Invalid date \\\"bad-date\\\". Expected format DD-MM-YYYY, e.g. 01-12-2026.\"\n}"
+				}
+			]
+		}
+	]
+}

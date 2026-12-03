@@ -3,6 +3,7 @@ const { hideBin } = require('yargs/helpers');
 const fs = require('fs');
 const path = require('path');
 require('dotenv').config();
+const express = require('express');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const { TextToSpeechLongAudioSynthesizeClient } = require('@google-cloud/text-to-speech');
 const { Storage } = require('@google-cloud/storage');
@@ -12,20 +13,17 @@ const argv = yargs(hideBin(process.argv))
     .option('date', {
         alias: 'd',
         description: 'Date (DD-MM-YYYY) of the news folder to process, e.g. 01-12-2026 for news\\01-12-2026',
-        type: 'string',
-        demandOption: true
+        type: 'string'
     })
     .option('indices', {
         alias: 'i',
         description: 'Comma-separated list of indices to process',
-        type: 'string',
-        demandOption: true
+        type: 'string'
     })
     .option('folderUpload', {
         alias: 'u',
         description: 'Google Drive folder name to upload files to',
-        type: 'string',
-        demandOption: false
+        type: 'string'
     })
     .help()
     .alias('help', 'h')
@@ -33,10 +31,9 @@ const argv = yargs(hideBin(process.argv))
 
 
 const newsDir = path.join(__dirname, 'news');
-// Drive uploads go to the dated folder by default, matching index.js
-const uploadFolderName = argv.folderUpload || argv.date.trim();
+const SERVER_PORT = 6666;
 
-const filesNamesPrefix = 'all_summaries_';
+const filesNamesPrefix = '_v2_all_summaries_';
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
 async function uploadToDrive(filePath, folderUploadName) {
@@ -122,7 +119,7 @@ async function uploadToDrive(filePath, folderUploadName) {
     }
 }
 
-async function synthesizeLongAudio(speechTextFile, audioFile) {
+async function synthesizeLongAudio(speechTextFile, audioFile, uploadFolderName) {
     const client = new TextToSpeechLongAudioSynthesizeClient();
     const storage = new Storage();
 
@@ -132,13 +129,11 @@ async function synthesizeLongAudio(speechTextFile, audioFile) {
     const outputGcsUriPrefix = process.env.OUTPUT_GCS_URI_PREFIX || `gs://${bucketName}/output/`;
 
     if (!bucketName) {
-        console.error('Error: GCS_BUCKET_NAME is not set in .env file.');
-        process.exit(1);
+        throw new Error('GCS_BUCKET_NAME is not set in .env file.');
     }
 
     if (!fs.existsSync(inputFilePath)) {
-        console.error(`Error: Input file "${inputFilePath}" not found.`);
-        process.exit(1);
+        throw new Error(`Input file "${inputFilePath}" not found.`);
     }
 
     const text = fs.readFileSync(inputFilePath, 'utf8');
@@ -246,29 +241,34 @@ async function validateDriveToken() {
             console.error('Detailed Error:', JSON.stringify(err.response.data, null, 2));
         }
         console.error('\nPlease refresh your token by running: node generate_token.js');
-        process.exit(1);
+        throw new Error(`Google Drive refresh token validation failed: ${err.message}`);
     }
 }
 
-async function main() {
+async function main(date, indices, folderUpload) {
     await validateDriveToken();
 
-    const dateStamp = argv.date.trim();
+    const dateStamp = String(date).trim();
     if (!/^\d{2}-\d{2}-\d{4}$/.test(dateStamp)) {
-        console.error(`Invalid date "${dateStamp}". Expected format DD-MM-YYYY, e.g. 01-12-2026.`);
-        process.exit(1);
+        throw new Error(`Invalid date "${dateStamp}". Expected format DD-MM-YYYY, e.g. 01-12-2026.`);
     }
+
+    // Drive uploads go to the dated folder by default, matching index.js
+    const uploadFolderName = folderUpload || dateStamp;
 
     const dateDir = path.join(newsDir, dateStamp);
     const filePath = path.join(dateDir, `top_news_gemini_${dateStamp}.html`);
     if (!fs.existsSync(filePath)) {
-        console.error(`File not found: ${filePath}`);
-        process.exit(1);
+        throw new Error(`File not found: ${filePath}`);
     }
 
     const concerningDate = dateStamp;
 
-    const targetIndices = argv.indices.split(',').map(n => parseInt(n.trim(), 10)).filter(n => !isNaN(n));
+    const indicesList = Array.isArray(indices) ? indices : String(indices).split(',');
+    const targetIndices = indicesList.map(n => parseInt(String(n).trim(), 10)).filter(n => !isNaN(n));
+    if (targetIndices.length === 0) {
+        throw new Error(`No valid indices in "${indices}". Expected a comma-separated list or array of numbers.`);
+    }
     console.log(`Processing indices: ${targetIndices.join(', ')} from file: ${filePath}`);
 
     const htmlContent = fs.readFileSync(filePath, 'utf8');
@@ -288,15 +288,14 @@ async function main() {
 
     if (selectedArticles.length === 0) {
         console.log("No matching articles found.");
-        return;
+        return { date: dateStamp, indices: targetIndices, articlesProcessed: 0, message: 'No matching articles found.' };
     }
 
     let model;
     try {
         model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
     } catch (err) {
-        console.error('Failed to initialize Gemini. Check your GEMINI_API_KEY.', err.message);
-        process.exit(1);
+        throw new Error(`Failed to initialize Gemini. Check your GEMINI_API_KEY. ${err.message}`);
     }
 
     const summaries = [];
@@ -410,7 +409,50 @@ async function main() {
 
     // Generate audio from speech text
     const audioFile = path.join(outputDir, outputFileNameBase + '_speech.mp3');
-    await synthesizeLongAudio(outputTextFile, audioFile);
+    await synthesizeLongAudio(outputTextFile, audioFile, uploadFolderName);
+
+    return {
+        date: dateStamp,
+        indices: targetIndices,
+        articlesProcessed: summaries.length,
+        htmlFile: outputFile,
+        speechTextFile: outputTextFile,
+        audioFile: audioFile
+    };
 }
 
-main();
+function startServer() {
+    const app = express();
+    app.use(express.json());
+
+    app.post('/generate-summaries', async (req, res) => {
+        const { date, indices, folderUpload } = req.body || {};
+
+        if (!date || indices === undefined || indices === null || indices === '') {
+            return res.status(400).json({ error: 'Missing required fields: "date" (DD-MM-YYYY) and "indices" (comma-separated string or array of numbers).' });
+        }
+
+        try {
+            const result = await main(date, indices, folderUpload);
+            res.json({ status: 'ok', ...result });
+        } catch (err) {
+            console.error('Request failed:', err.message);
+            res.status(500).json({ status: 'error', error: err.message });
+        }
+    });
+
+    app.listen(SERVER_PORT, () => {
+        console.log(`generate_summaries server listening on port ${SERVER_PORT}`);
+        console.log(`POST http://localhost:${SERVER_PORT}/generate-summaries with JSON body: { "date": "DD-MM-YYYY", "indices": "1,2,3" }`);
+    });
+}
+
+if (argv.date && argv.indices) {
+    // CLI mode: node generate_summaries.js --date 01-12-2026 --indices 1,2,3 [--folderUpload name]
+    main(argv.date, argv.indices, argv.folderUpload).catch(err => {
+        console.error(err.message);
+        process.exit(1);
+    });
+} else {
+    startServer();
+}
