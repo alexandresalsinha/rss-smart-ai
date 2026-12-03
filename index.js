@@ -422,13 +422,6 @@ async function uploadToDrive(filePath) {
                     targetFolderId = folder.data.id;
                     cachedDailyFolderId = targetFolderId;
                 }
-
-                try {
-                    fs.mkdirSync(newsDir, { recursive: true });
-                    fs.writeFileSync(path.join(newsDir, 'daily_folder_id.txt'), cachedDailyFolderId);
-                } catch (err) {
-                    console.error('Failed to save daily folder ID to text file:', err.message);
-                }
             }
         } catch (folderErr) {
             console.error('Error finding or creating daily folder. Falling back to base folder:', folderErr.message);
