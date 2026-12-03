@@ -19,6 +19,8 @@ const openai = new OpenAI({
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
+const newsDir = path.join(__dirname, 'news');
+
 const filesNamesPrefix = 'top_news_';
 const openaiAnalysisPrefix = `${filesNamesPrefix}`;
 const openaiHtmlPrefix = `${filesNamesPrefix}`;
@@ -420,12 +422,6 @@ async function uploadToDrive(filePath) {
                     targetFolderId = folder.data.id;
                     cachedDailyFolderId = targetFolderId;
                 }
-
-                try {
-                    fs.writeFileSync('daily_folder_id.txt', cachedDailyFolderId);
-                } catch (err) {
-                    console.error('Failed to save daily folder ID to text file:', err.message);
-                }
             }
         } catch (folderErr) {
             console.error('Error finding or creating daily folder. Falling back to base folder:', folderErr.message);
@@ -723,7 +719,7 @@ async function main() {
 
     const dateStamp = getYesterdayDateStamp();
 
-    const outputDir = path.join(__dirname, dateStamp);
+    const outputDir = path.join(newsDir, dateStamp);
     if (!fs.existsSync(outputDir)) {
         fs.mkdirSync(outputDir, { recursive: true });
     }
@@ -754,4 +750,32 @@ async function main() {
     }
 }
 
-main();
+async function runMain() {
+    cachedDailyFolderId = null; // reset so each day gets its own Drive folder
+    try {
+        await main();
+    } catch (err) {
+        console.error('Error during run:', err);
+    }
+}
+
+function msUntilNextRun() {
+    const now = new Date();
+    const next = new Date(now);
+    next.setHours(0, 1, 0, 0);
+    if (next <= now) {
+        next.setDate(next.getDate() + 1);
+    }
+    return next - now;
+}
+
+function scheduleDailyRun() {
+    const delay = msUntilNextRun();
+    console.log(`Next run scheduled for ${new Date(Date.now() + delay).toString()}`);
+    setTimeout(async () => {
+        await runMain();
+        scheduleDailyRun();
+    }, delay);
+}
+
+runMain().then(scheduleDailyRun);

@@ -9,9 +9,9 @@ const { Storage } = require('@google-cloud/storage');
 const { google } = require('googleapis');
 
 const argv = yargs(hideBin(process.argv))
-    .option('file', {
-        alias: 'f',
-        description: 'HTML file to process',
+    .option('date', {
+        alias: 'd',
+        description: 'Date (DD-MM-YYYY) of the news folder to process, e.g. 01-12-2026 for news\\01-12-2026',
         type: 'string',
         demandOption: true
     })
@@ -32,21 +32,12 @@ const argv = yargs(hideBin(process.argv))
     .argv;
 
 
+const newsDir = path.join(__dirname, 'news');
+// Drive uploads go to the dated folder by default, matching index.js
+const uploadFolderName = argv.folderUpload || argv.date.trim();
+
 const filesNamesPrefix = 'all_summaries_';
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-
-function formatDateDMY(date) {
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const year = date.getFullYear();
-    return `${day}-${month}-${year}`;
-}
-
-function getYesterdayDateStamp(date = new Date()) {
-    const yesterday = new Date(date);
-    yesterday.setDate(yesterday.getDate() - 1);
-    return formatDateDMY(yesterday);
-}
 
 async function uploadToDrive(filePath, folderUploadName) {
     try {
@@ -96,17 +87,6 @@ async function uploadToDrive(filePath, folderUploadName) {
                 }
             } catch (folderErr) {
                 console.error(`Error finding or creating folder '${folderUploadName}'. Falling back to base folder:`, folderErr.message);
-            }
-        } else {
-            try {
-                if (fs.existsSync('daily_folder_id.txt')) {
-                    const dailyId = fs.readFileSync('daily_folder_id.txt', 'utf8').trim();
-                    if (dailyId) {
-                        folderId = dailyId;
-                    }
-                }
-            } catch (e) {
-                console.error('Could not read daily_folder_id.txt:', e.message);
             }
         }
 
@@ -212,7 +192,7 @@ async function synthesizeLongAudio(speechTextFile, audioFile) {
 
         // Upload to Google Drive if configured
         if (process.env.GOOGLE_DRIVE_FOLDER_ID && process.env.GOOGLE_DRIVE_FOLDER_ID !== 'YOUR_GOOGLE_DRIVE_FOLDER_ID_HERE') {
-            await uploadToDrive(audioFile, argv.folderUpload);
+            await uploadToDrive(audioFile, uploadFolderName);
         }
     } catch (err) {
         console.error('ERROR:', err);
@@ -273,24 +253,23 @@ async function validateDriveToken() {
 async function main() {
     await validateDriveToken();
 
-    const filePath = path.resolve(argv.file);
+    const dateStamp = argv.date.trim();
+    if (!/^\d{2}-\d{2}-\d{4}$/.test(dateStamp)) {
+        console.error(`Invalid date "${dateStamp}". Expected format DD-MM-YYYY, e.g. 01-12-2026.`);
+        process.exit(1);
+    }
+
+    const dateDir = path.join(newsDir, dateStamp);
+    const filePath = path.join(dateDir, `top_news_gemini_${dateStamp}.html`);
     if (!fs.existsSync(filePath)) {
         console.error(`File not found: ${filePath}`);
         process.exit(1);
     }
 
-    // Extract date from input filename (expects DD-MM-YYYY pattern)
-    const inputFileName = path.basename(filePath);
-    const dateMatch = inputFileName.match(/(\d{2}-\d{2}-\d{4})/);
-    let concerningDate = 'Unknown date';
-    let extractedDateStamp = getYesterdayDateStamp(); // fallback
-    if (dateMatch) {
-        extractedDateStamp = dateMatch[1];
-        concerningDate = extractedDateStamp;
-    }
+    const concerningDate = dateStamp;
 
     const targetIndices = argv.indices.split(',').map(n => parseInt(n.trim(), 10)).filter(n => !isNaN(n));
-    console.log(`Processing indices: ${targetIndices.join(', ')} from file: ${argv.file}`);
+    console.log(`Processing indices: ${targetIndices.join(', ')} from file: ${filePath}`);
 
     const htmlContent = fs.readFileSync(filePath, 'utf8');
 
@@ -347,14 +326,9 @@ async function main() {
         }
     }
 
-    const outputPrefix = filePath.substring(0, filePath.lastIndexOf('.')) || filePath;
+    const outputDir = dateDir;
 
-    const outputDir = path.join(__dirname, extractedDateStamp);
-    if (!fs.existsSync(outputDir)) {
-        fs.mkdirSync(outputDir, { recursive: true });
-    }
-
-    const outputFileNameBase = filesNamesPrefix + `${outputPrefix}_${extractedDateStamp}`.replace(/\\/g, '/').split('/').pop();
+    const outputFileNameBase = filesNamesPrefix + dateStamp;
     const outputFile = path.join(outputDir, outputFileNameBase + '.html');
 
     let articlesHTML = summaries.map((article, index) => {
@@ -431,7 +405,7 @@ async function main() {
 
     // Upload HTML to Google Drive if configured
     if (process.env.GOOGLE_DRIVE_FOLDER_ID && process.env.GOOGLE_DRIVE_FOLDER_ID !== 'YOUR_GOOGLE_DRIVE_FOLDER_ID_HERE') {
-        await uploadToDrive(outputFile, argv.folderUpload);
+        await uploadToDrive(outputFile, uploadFolderName);
     }
 
     // Generate audio from speech text
