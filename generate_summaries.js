@@ -33,7 +33,7 @@ const argv = yargs(hideBin(process.argv))
 const newsDir = path.join(__dirname, 'news');
 const SERVER_PORT = 6666;
 
-const filesNamesPrefix = '_v2_all_summaries_';
+const filesNamesPrefix = 'all_summaries_';
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
 async function uploadToDrive(filePath, folderUploadName) {
