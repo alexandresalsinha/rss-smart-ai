@@ -253,8 +253,12 @@ async function main() {
     if (analysisText) {
         const analysisItems = parseAnalysisItems(analysisText);
         console.log(`Parsed ${analysisItems.length} item(s) from Gemini analysis.`);
-        for (const item of analysisItems) {
-            await sendAnalysisItemEmail(item);
+        for (let i = 0; i < analysisItems.length; i++) {
+            if (i > 0) {
+                console.log('Waiting 3 minutes before sending next email...');
+                await new Promise(resolve => setTimeout(resolve, 3 * 60 * 1000));
+            }
+            await sendAnalysisItemEmail(analysisItems[i]);
         }
     } else {
         console.log('No analysis result; skipping emails.');
