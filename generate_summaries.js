@@ -245,7 +245,7 @@ async function validateDriveToken() {
     }
 }
 
-async function main(date, indices, folderUpload) {
+async function main(date, indices) {
     await validateDriveToken();
 
     const dateStamp = String(date).trim();
@@ -254,7 +254,7 @@ async function main(date, indices, folderUpload) {
     }
 
     // Drive uploads go to the dated folder by default, matching index.js
-    const uploadFolderName = folderUpload || dateStamp;
+    const uploadFolderName = dateStamp;
 
     const dateDir = path.join(newsDir, dateStamp);
     const filePath = path.join(dateDir, `top_news_gemini_${dateStamp}.html`);
@@ -404,12 +404,12 @@ async function main(date, indices, folderUpload) {
 
     // Upload HTML to Google Drive if configured
     if (process.env.GOOGLE_DRIVE_FOLDER_ID && process.env.GOOGLE_DRIVE_FOLDER_ID !== 'YOUR_GOOGLE_DRIVE_FOLDER_ID_HERE') {
-        await uploadToDrive(outputFile, uploadFolderName);
+        await uploadToDrive(outputFile, dateStamp);
     }
 
     // Generate audio from speech text
     const audioFile = path.join(outputDir, outputFileNameBase + '_speech.mp3');
-    await synthesizeLongAudio(outputTextFile, audioFile, uploadFolderName);
+    await synthesizeLongAudio(outputTextFile, audioFile, dateStamp);
 
     return {
         date: dateStamp,
@@ -426,14 +426,14 @@ function startServer() {
     app.use(express.json());
 
     app.post('/generate-summaries', async (req, res) => {
-        const { date, indices, folderUpload } = req.body || {};
+        const { date, indices } = req.body || {};
 
         if (!date || indices === undefined || indices === null || indices === '') {
             return res.status(400).json({ error: 'Missing required fields: "date" (DD-MM-YYYY) and "indices" (comma-separated string or array of numbers).' });
         }
 
         try {
-            const result = await main(date, indices, folderUpload);
+            const result = await main(date, indices);
             res.json({ status: 'ok', ...result });
         } catch (err) {
             console.error('Request failed:', err.message);
@@ -448,8 +448,8 @@ function startServer() {
 }
 
 if (argv.date && argv.indices) {
-    // CLI mode: node generate_summaries.js --date 01-12-2026 --indices 1,2,3 [--folderUpload name]
-    main(argv.date, argv.indices, argv.folderUpload).catch(err => {
+    // CLI mode: node generate_summaries.js --date 01-12-2026 --indices 1,2,3
+    main(argv.date, argv.indices).catch(err => {
         console.error(err.message);
         process.exit(1);
     });
