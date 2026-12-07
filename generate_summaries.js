@@ -422,6 +422,14 @@ async function main(date, indices) {
 }
 
 function startServer() {
+    // Safety nets: log unexpected errors instead of letting them kill the server.
+    process.on('uncaughtException', (err) => {
+        console.error('Uncaught exception (server kept alive):', err);
+    });
+    process.on('unhandledRejection', (reason) => {
+        console.error('Unhandled promise rejection (server kept alive):', reason);
+    });
+
     const app = express();
     app.use(express.json());
 
@@ -441,9 +449,20 @@ function startServer() {
         }
     });
 
-    app.listen(SERVER_PORT, () => {
+    // Catch errors from middleware (e.g. malformed JSON body) and return a clean response.
+    app.use((err, req, res, next) => {
+        console.error('Request error:', err.message);
+        if (res.headersSent) return next(err);
+        res.status(err.status || 500).json({ status: 'error', error: err.message });
+    });
+
+    const server = app.listen(SERVER_PORT, () => {
         console.log(`generate_summaries server listening on port ${SERVER_PORT}`);
         console.log(`POST http://localhost:${SERVER_PORT}/generate-summaries with JSON body: { "date": "DD-MM-YYYY", "indices": "1,2,3" }`);
+    });
+
+    server.on('error', (err) => {
+        console.error(`Server error on port ${SERVER_PORT}:`, err.message);
     });
 }
 
