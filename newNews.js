@@ -257,7 +257,7 @@ async function main() {
         console.log(`Parsed ${analysisItems.length} item(s) from Gemini analysis.`);
         for (let i = 0; i < analysisItems.length; i++) {
             if (i > 0) {
-                console.log('Waiting 3 minutes before sending next email...');
+                console.log('Waiting 1 minute before sending next email...');
                 await new Promise(resolve => setTimeout(resolve, 1 * 60 * 1000));
             }
             await sendAnalysisItemEmail(analysisItems[i]);
