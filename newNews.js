@@ -40,36 +40,38 @@ const analysisPrompt = `
 
     You are helping me decide if this article is something I would be interested in reading.
     These are the topics orderes by importance to me:
-         - cryptocurrency
-         - investment markets
-         - health breakthroughs
-         - scientific breakthroughs
-         - very important world news
-         - artificial intelligence, 
-         - music technology and production
-         - technology
-         - gadgets
-         - drones
-         - robotics
-         - computer programming
-         - drones
-         - life hacks
-         - productivity tips and apps
-         - IT Security 
-         - Virtual Reality and augmented really
-         - vibe coding
-
+        - cryptocurrency, especially bitcoin and news that directly affects it
+        - investment markets
+        - health breakthroughs
+        - scientific breakthroughs
+        - new developments with ChatGPT, Gemini, Claude, MCP, and Perplexity
+        - very important world news
+        - artificial intelligence 
+        - when AI collides with society in interesting ways
+        - IT Security
+        - music technology and production
+        - productivity tips and apps
+        - life hacks
+        - technology
+        - gadgets
+        - drones
+        - robotics
+        - computer programming
+        - drones
+        - life hacks
+        - productivity tips and apps
+        - IT Security 
+        - Virtual Reality and augmented really
+        - vibe coding
 
     If there is a news about this compannies, I would be interested in reading it, and put it in the top of the list:
-    - Microsoft
-    - Nvidia
-    - equinix
-    - vertiv
-    - intuitive surgical
-    - constellation energy
-    - first solar
-    - spaceX
-    - rocket lab
+        - Microsoft
+        - Nvidia
+        - equinix
+        - vertiv
+        - intuitive surgical
+        - constellation energy
+        - first solar
 
     I'm not interested in these kinds of articles:
     - All Apple related news
@@ -256,7 +258,7 @@ async function main() {
         for (let i = 0; i < analysisItems.length; i++) {
             if (i > 0) {
                 console.log('Waiting 3 minutes before sending next email...');
-                await new Promise(resolve => setTimeout(resolve, 3 * 60 * 1000));
+                await new Promise(resolve => setTimeout(resolve, 1 * 60 * 1000));
             }
             await sendAnalysisItemEmail(analysisItems[i]);
         }
