@@ -30,18 +30,23 @@ const analysisPrompt = `
     Here is a list of news headlines published recently:
     {newsList}
 
-    You are a financial markets analyst. Your job is to identify ONLY the news items
-    that could realistically affect the price of Bitcoin (or the cryptocurrency market)
-    or the stock market (indices, major listed companies, interest rates, inflation,
-    central bank decisions, regulation, geopolitical events with market impact, etc.).
+    You are a financial markets analyst. Your job is to identify ONLY news that can
+    cause a REAL, SIGNIFICANT change in the price of Bitcoin (or the cryptocurrency
+    market) or in stock market values (indices, major listed companies, interest
+    rates, inflation, central bank decisions, regulation, geopolitical events with
+    major market impact, etc.).
 
-    Be strict: ignore generic tech news, product launches, gadget reviews, tutorials,
-    opinion pieces and anything with no plausible market impact. If no item qualifies,
-    return an empty array.
+    Be extremely strict: ignore generic tech news, product launches, gadget reviews,
+    tutorials, opinion pieces, minor market commentary and anything whose impact on
+    prices would be small or merely speculative. Only a truly major, market-moving
+    event qualifies (e.g. central bank rate decisions, major regulation, a crisis at
+    a major company or exchange, war or geopolitical shocks, large institutional
+    moves into or out of Bitcoin).
 
-    From the qualifying items, choose ONLY the top 3 most important ones, ordered by
-    potential market impact (most important first). Never return more than 3 items;
-    fewer (or none) is fine if fewer qualify.
+    Include every item that truly qualifies, ordered by potential market impact
+    (most important first) — but do not pad the list: if no item can cause a real
+    important change in bitcoin or stock values, return an empty array. Most of the
+    time the correct answer is an empty array.
 
     For each qualifying item, provide:
     - The Title
